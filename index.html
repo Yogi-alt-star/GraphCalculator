@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphing Calculator: 2D, Polar, 3D</title>
+<meta name="claude:search" content="A mobile graphing calculator for Cartesian, polar and 3D surface graphs. Type several functions, watch them plot live, and move sliders to change constants. A phone-friendly plotter similar to Desmos.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f6;--panel:#fff;--ink:#14283a;--grid:#c5d6e0;--line:#0b6e99;--err:#a32020;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1c28;--panel:#172838;--ink:#e3eef5;--grid:#31495c;--line:#5cc8f2;--err:#ff9b9b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1c28;--panel:#172838;--ink:#e3eef5;--grid:#31495c;--line:#5cc8f2;--err:#ff9b9b}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;max-width:700px;margin:auto}
+button,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--grid);border-radius:8px;min-height:40px}
+button{cursor:pointer;padding:0 10px}
+button[aria-pressed="true"]{background:var(--line);color:var(--bg);font-weight:600}
+#modes{display:flex;gap:6px;padding:6px}
+#modes button{flex:1;padding:0 4px;white-space:nowrap}
+#wrap{position:relative;flex:1 0 200px;background:var(--panel)}
+#plot{position:absolute;inset:0}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:44px;min-height:44px}
+#panel{flex:1 1 45%;overflow:auto;padding:6px}
+.eq{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.eq input,.sl input{flex:1;min-width:0;padding:0 8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.sl{display:flex;gap:8px;align-items:center}
+.sl span{min-width:76px}
+#bar{display:flex;gap:4px;padding:4px 6px}
+#bar button{flex:1;font-size:.85rem}
+#keys{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;flex:none;background:var(--grid)}
+#keys button{min-height:38px;padding:0;border:0;box-shadow:0 2px 0 #0005;font-size:1.15rem;touch-action:manipulation}
+#keys .f{font-size:.95rem;background:var(--bg)}
+#keys .o{background:var(--ink);color:var(--panel);font-size:1.3rem}
+#keys .d{background:#b83247;color:#fff;font-weight:600}
+#keys .g{background:var(--line);color:var(--bg);font-weight:600}
+#keys button:active{transform:translateY(2px);box-shadow:none}
+#integ,#deriv,#deq,#info{flex:1;overflow:auto;padding:0 10px}#integ input,#deriv input,#deq input{width:100%}#integ li{margin:8px 0;overflow-wrap:anywhere}[hidden]{display:none!important}
+.math{font-size:1.15rem;overflow-x:auto;min-height:1.6em;padding:2px 0}
+.steps{list-style:none;padding:0 8px 0 36px;background:var(--panel) linear-gradient(90deg,transparent 27px,#d1495b88 27px 28px,transparent 28px)}
+.steps:empty{display:none}
+.steps li{margin:0;padding:10px 0;border-bottom:1px solid var(--grid)}
+.steps small{display:block;font-size:.85rem;opacity:.8}
+#dotm{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--ink);pointer-events:none}
+#coord{position:absolute;transform:translate(-50%,-140%);background:var(--ink);color:var(--panel);padding:2px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;font-weight:600}
+#area{height:300px;background:var(--panel);border:1px solid var(--grid);border-radius:8px;margin-top:10px}
+#msg{color:var(--err);margin:4px 0}
+body.typing #modes{display:none}
+body.typing #wrap{flex:1 1 0;min-height:90px}
+body.typing #panel{flex:0 0 auto;height:130px;min-height:0}
+body.typing #integ,body.typing #deriv,body.typing #deq{min-height:100px}
+body.typing #keys{gap:3px;padding:4px}
+body.typing #keys button{min-height:32px}
+body.typing #bar button{min-height:32px}
+</style>
+</head>
+<body>
+<div id="modes"><button data-m="xy">2D</button><button data-m="polar">Polar</button><button data-m="3d">3D</button><button id="intb">∫ dx</button><button id="derb">d/dx</button><button id="debtn">DE</button><button id="infob" aria-label="Info">ⓘ</button></div>
+<div id="wrap"><div id="plot"></div><div id="dotm" hidden></div><div id="coord" hidden></div><div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="home" aria-label="Reset view">⌂</button></div></div>
+<div id="panel"><div id="list"></div><button id="add">+ Add function</button><p id="msg" role="alert"></p><div id="sliders"></div></div>
+<div id="integ" hidden>
+<p>Integrand f(x)<input id="ig" value="x*cos(x)" autocapitalize="off" spellcheck="false"></p>
+<p>Limits (leave both empty for an indefinite integral)<span class="eq"><input id="lo" placeholder="lower" aria-label="Lower limit"><input id="hi" placeholder="upper" aria-label="Upper limit"></span></p>
+<div id="pre" class="math"></div>
+<button id="solve">Integrate</button>
+<div id="area" hidden></div>
+<p id="areatext"></p>
+<ol id="steps" class="steps"></ol>
+</div>
+<div id="deriv" hidden>
+<p>Function f(x)<input id="dg" value="x^2*sin(x)" autocapitalize="off" spellcheck="false"></p>
+<div id="dpre" class="math"></div>
+<p>Value at x (optional)<input id="dx"></p>
+<button id="dsolve">Differentiate</button>
+<ol id="dsteps" class="steps"></ol>
+</div>
+<div id="deq" hidden>
+<p>First order: dy/dx =<input id="de" value="x*y" autocapitalize="off" spellcheck="false"></p>
+<div id="depre" class="math"></div>
+<p>Initial condition and target (optional)<span class="eq"><input id="x0" placeholder="x₀" aria-label="Initial x"><input id="y0" placeholder="y₀" aria-label="Initial y"><input id="x1" placeholder="find y at x" aria-label="Target x"></span></p>
+<button id="s1">Solve first order</button>
+<p>Second order: a y″ + b y′ + c y = 0<span class="eq"><input id="ca" value="1" aria-label="a"><input id="cb" value="-3" aria-label="b"><input id="cc" value="2" aria-label="c"></span></p>
+<button id="s2">Solve second order</button>
+<ol id="desteps" class="steps"></ol>
+</div>
+<div id="info" hidden>
+<h2>About this calculator</h2>
+<p><b>Developer:</b> Hatless_Team</p>
+<p><b>Version:</b> 1.0<br><b>Last updated:</b> 27 December 2026</p>
+<p>Graphs in 2D, polar and 3D, with step-by-step integrals, derivatives and differential equations.</p>
+</div>
+<div id="bar"></div>
+<div id="keys"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.0/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script>
+const M={xy:{lhs:'y=',start:['a*sin(x)','x^2/4 - 3'],h:10},polar:{lhs:'r=',start:['a*(1+cos(t))','sin(4t)'],h:4},'3d':{lhs:'z=',start:['a*sin(sqrt(x^2+y^2))'],h:6}};
+const colors=['#1b8fc4','#d1495b','#3a9d5d','#8a63d2','#c98a00'];
+const fns={xy:[...M.xy.start],polar:[...M.polar.start],'3d':[...M['3d'].start]},vals={};
+let mode,h,cx=0,cy=0,rev=0,last;
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const span=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+const known=['x','y','t','theta','pi','e','deg'];
+const node=(tag,props)=>Object.assign(document.createElement(tag),props);
+function point(s){
+  const m=s.trim().match(/^\((.*)\)$/);if(!m)return null;
+  try{const a=math.parse('['+m[1]+']');return a.isArrayNode&&a.items.length===(mode==='3d'?3:2)?a:null}catch(e){return null}
+}
+function parse(){
+  const bad=[],names=new Set();
+  const list=fns[mode].map((s,i)=>{
+    if(!s.trim())return null;
+    try{
+      const pt=point(s);
+      const tree=pt||math.parse(s.replace(/θ|theta/g,'t'));
+      tree.traverse((n,p,parent)=>{if(n.isSymbolNode&&!(parent&&parent.isFunctionNode&&p==='fn')&&!known.includes(n.name)&&!(n.name in math))names.add(n.name)});
+      return{[pt?'pt':'f']:tree.compile(),color:colors[i%5],i};
+    }catch(e){bad.push('Function '+(i+1)+' is incomplete or has a typo.');return null}
+  }).filter(Boolean);
+  return{list,names:[...names],bad};
+}
+function sliders(names){
+  if(names.join()===$('sliders').dataset.n)return;
+  $('sliders').dataset.n=names.join();
+  $('sliders').replaceChildren(...names.map(n=>{
+    vals[n]??=1;
+    const row=node('label',{className:'sl'}),text=node('span',{textContent:n+' = '+vals[n]});
+    const r=node('input',{type:'range',min:-10,max:10,step:.1,value:vals[n]});
+    r.oninput=()=>{vals[n]=+r.value;text.textContent=n+' = '+r.value;queue()};
+    row.append(text,r);return row;
+  }));
+}
+function draw(){
+  const{list,names,bad}=parse();sliders(names);
+  $('coord').hidden=$('dotm').hidden=true;
+  const num=(f,s)=>{const r=f.evaluate({...vals,...s});if(typeof r==='number')return Number.isFinite(r)?r:null;if(r&&r.isComplex)return null;throw 0};
+  const ink=css('--ink'),grid=css('--grid'),ax={gridcolor:grid,zerolinecolor:ink};
+  const traces=[];
+  for(const{f,pt,color,i}of list){
+    try{
+      if(pt&&mode==='polar'){
+        const[r,a]=pt.evaluate({...vals}).toArray(),t=typeof a==='number'?a:a.toNumber('rad');
+        if(![r,t].every(Number.isFinite))throw 0;
+        traces.push({type:'scatterpolar',mode:'markers+text',r:[Math.abs(r)],theta:[(r<0?t+Math.PI:t)*180/Math.PI],text:[`(${+r.toFixed(2)}, ${+t.toFixed(2)})`],textposition:'top center',marker:{color,size:12}});
+      }else if(pt){
+        const[x,y,z]=pt.evaluate({...vals}).toArray().map(Number);
+        if(![x,y].every(Number.isFinite))throw 0;
+        const dot={mode:'markers+text',x:[x],y:[y],text:[`(${[x,y,z].filter(v=>v!==undefined).map(v=>+v.toFixed(2)).join(', ')})`],textposition:'top center',marker:{color,size:mode==='xy'?12:6}};
+        traces.push(mode==='xy'?dot:{...dot,type:'scatter3d',z:[z]});
+      }else if(mode==='xy'){
+        const x=span(cx-3*h,cx+3*h,3001),y=x.map(x=>num(f,{x}));
+        for(let k=1;k<y.length;k++)if(y[k]*y[k-1]<0&&Math.abs(y[k]-y[k-1])>h)y[k]=null;
+        traces.push({x,y,mode:'lines',line:{color,width:2.5}});
+      }else if(mode==='polar'){
+        const t=span(0,12*Math.PI,4000),r=t.map(t=>num(f,{t,x:t}));
+        traces.push({type:'scatterpolar',mode:'lines',line:{color,width:2.5},r:r.map(v=>v===null?null:Math.abs(v)),theta:t.map((v,k)=>(r[k]<0?v+Math.PI:v)*180/Math.PI)});
+      }else{
+        const x=span(-h,h,70),y=x.slice();
+        traces.push({type:'surface',x,y,z:y.map(y=>x.map(x=>num(f,{x,y}))),colorscale:[[0,color],[1,'#f4d35e']],showscale:false,opacity:list.length>1?.8:1});
+      }
+    }catch(e){bad.push('Check the letters used in function '+(i+1)+'.')}
+  }
+  $('msg').textContent=bad.join(' ');
+  for(const t of traces)t.hovertemplate=(mode==='xy'?'(%{x:.2f}, %{y:.2f})':mode==='polar'?'r = %{r:.2f}, θ = %{theta:.1f}°':'(%{x:.2f}, %{y:.2f}, %{z:.2f})')+'<extra></extra>';
+  const layout={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:ink},showlegend:false,uirevision:rev,margin:{l:32,r:mode==='xy'?60:12,t:12,b:28},dragmode:'pan'};
+  if(mode==='xy'){layout.xaxis={...ax,range:[cx-h,cx+h]};layout.yaxis={...ax,range:[cy-h,cy+h]}}
+  else if(mode==='polar')layout.polar={bgcolor:'rgba(0,0,0,0)',radialaxis:{gridcolor:grid,range:[0,h]},angularaxis:{gridcolor:grid}};
+  else{layout.scene={xaxis:ax,yaxis:ax,zaxis:ax,aspectmode:'cube'};layout.margin={l:0,r:0,t:0,b:0};delete layout.dragmode}
+  Plotly.react('plot',traces,layout,{responsive:true,scrollZoom:true,displayModeBar:false}).then(g=>{
+    if(g.bound)return;g.bound=true;
+    g.on('plotly_relayout',e=>{
+      if(mode!=='xy'||e['xaxis.range[0]']===undefined)return;
+      const a=e['xaxis.range[0]'],b=e['xaxis.range[1]'],c=e['yaxis.range[0]'],d=e['yaxis.range[1]'];
+      cx=(a+b)/2;h=(b-a)/2;if(c!==undefined)cy=(c+d)/2;queue();
+    });
+  });
+}
+function queue(){cancelAnimationFrame(queue.id);queue.id=requestAnimationFrame(draw)}
+function rows(){
+  $('list').replaceChildren(...fns[mode].map((s,i)=>{
+    const row=node('div',{className:'eq'}),dot=node('span',{className:'dot'});dot.style.background=colors[i%5];
+    const input=node('input',{value:s,inputMode:'text',autocapitalize:'off',spellcheck:false,ariaLabel:'Function '+(i+1)});
+    input.oninput=()=>{fns[mode][i]=input.value;queue()};input.onfocus=()=>last=input;
+    const del=node('button',{textContent:'×',ariaLabel:'Remove function',onclick:()=>{fns[mode].splice(i,1);rows();queue()}});
+    row.append(dot,M[mode].lhs,input,del);
+    const view=node('div',{className:'math'}),show=()=>preview(view,input.value,mode==='xy'?'y=':mode==='polar'?'r=':'z=');
+    input.addEventListener('input',show);show();
+    const box=node('div',{});box.append(row,view);return box;
+  }));
+  last=$('list').querySelector('input');
+}
+function home(){h=M[mode].h;cx=cy=0;rev++;queue()}
+function setMode(m){
+  show();mode=m;document.querySelectorAll('#modes button[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  Plotly.purge('plot');$('plot').bound=false;rows();home();
+}
+let phone=false;
+// [label, text to insert or action, style]
+const KEYS=[['sin','sin(','f'],['cos','cos(','f'],['tan','tan(','f'],['ln','log(','f'],['log','log10(','f'],
+['x','x','f'],['y','y','f'],['θ','t','f'],['a','a','f'],[',',',','f'],
+['x²','^2','f'],['xʸ','^','f'],['√','sqrt(','f'],['(','(','f'],[')',')','f'],
+['7','7'],['8','8'],['9','9'],['DEL','del','d'],['AC','ac','d'],
+['4','4'],['5','5'],['6','6'],['×','*','o'],['÷','/','o'],
+['1','1'],['2','2'],['3','3'],['+','+','o'],['−','-','o'],
+['0','0'],['.','.'],['π','pi'],['e','e'],['=','go','g']];
+function press(k){
+  if(!last||!last.isConnected)return;
+  let from=last.selectionStart,to=last.selectionEnd;
+  if(k==='go'){last.blur();if(!$('integ').hidden)solve();else if(!$('deriv').hidden)dsolve();else if(!$('deq').hidden)(['ca','cb','cc'].includes(last.id)?second:first)();else queue();return}
+  if(k==='ac')last.value='';
+  else if(k==='del'){if(from===to)from=Math.max(0,from-1);last.setRangeText('',from,to,'end')}
+  else last.setRangeText(k,from,to,'end');
+  last.dispatchEvent(new Event('input'));
+}
+function key(label,cls,fn){
+  const b=node('button',{textContent:label,className:cls});
+  b.onpointerdown=e=>e.preventDefault();b.onclick=fn;return b;
+}
+$('keys').append(...KEYS.map(([l,k,c])=>key(l,c||'',()=>press(k))));
+const move=d=>{if(last){const i=Math.max(0,last.selectionStart+d);last.focus();last.setSelectionRange(i,i)}};
+const abc=key('ABC keyboard','',()=>{phone=!phone;abc.textContent=phone?'Calculator keys':'ABC keyboard';if(last){last.blur();last.inputMode=phone?'text':'none';last.focus()}});
+$('bar').append(key('◀','',()=>move(-1)),key('▶','',()=>move(1)),abc,key('Done','',()=>last&&last.blur()));
+const typing=()=>document.activeElement&&document.activeElement.matches('input:not([type=range])');
+function keypad(){
+  const on=typing(),was=!$('bar').hidden;
+  $('bar').hidden=!on;$('keys').hidden=!on||phone;
+  document.body.classList.toggle('typing',!!on);
+  if(on!==was)dispatchEvent(new Event('resize'));
+  if(on)setTimeout(()=>{if(typing()){dispatchEvent(new Event('resize'));document.activeElement.scrollIntoView({block:'center'})}},60);
+}
+addEventListener('focusin',keypad);addEventListener('focusout',()=>setTimeout(keypad,50));
+for(const id of ['bar','keys'])$(id).addEventListener('mousedown',e=>e.preventDefault());
+$('bar').hidden=$('keys').hidden=true;
+addEventListener('pointerdown',e=>{if(e.target.matches('input:not([type=range])'))e.target.inputMode=phone?'text':'none'},true);
+document.querySelectorAll('#modes button[data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+const zoom=k=>{h*=k;rev++;queue()};
+$('in').onclick=()=>zoom(.7);$('out').onclick=()=>zoom(1.4);$('home').onclick=home;
+$('add').onclick=()=>{fns[mode].push('');rows();const all=$('list').querySelectorAll('input');all[all.length-1].focus()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',queue);
+
+function show(tab){
+  for(const id of ['wrap','panel'])$(id).hidden=!!tab;
+  for(const[id,b]of[['integ','intb'],['deriv','derb'],['deq','debtn'],['info','infob']]){$(id).hidden=tab!==id;$(b).setAttribute('aria-pressed',tab===id)}
+  if(tab){document.querySelectorAll('#modes button[data-m]').forEach(b=>b.setAttribute('aria-pressed',false));last=$({integ:'ig',deriv:'dg',deq:'de'}[tab])}
+}
+const T=e=>math.parse(String(e).replace(/\bln\(/g,'log(').replace(/θ|theta/g,'t')).toTex({parenthesis:'auto',implicit:'hide'});
+function render(el,tex){try{katex.render(tex,el,{output:'mathml',displayMode:true})}catch(e){el.textContent=tex}}
+function preview(el,s,lhs){el.textContent='';if(!s.trim())return;try{if(lhs.length===2&&point(s))return render(el,`\\left(${point(s).items.map(T).join(',\\ ')}\\right)`);render(el,lhs+T(s))}catch(e){}}
+function line(t){
+  const li=node('li',{});
+  t.split('$').forEach((part,i)=>{if(!part.trim())return;const el=node(i%2?'div':'small',{className:i%2?'math':''});if(i%2)render(el,part);else el.textContent=part;li.append(el)});
+  return li;
+}
+const P=n=>n.isParenthesisNode?P(n.content):n;
+const str=n=>n.toString({parenthesis:'auto',implicit:'show'}).replace(/\blog\(/g,'ln(');
+const hasX=n=>n.filter(m=>m.isSymbolNode&&m.name==='x').length>0;
+const at=(n,x)=>n.evaluate({x});
+const pts=[.23,.41,.67,.89,1.37,2.11,-.53,-1.73];
+function ratio(a,b){
+  const r=pts.map(x=>at(a,x)/at(b,x)).filter(v=>typeof v==='number'&&Number.isFinite(v));
+  return r.length>2&&r.every(v=>Math.abs(v-r[0])<1e-8*(1+Math.abs(r[0])))?r[0]:null;
+}
+function slope(u){const d=math.derivative(u,'x');if(hasX(d))return null;const k=d.evaluate();return k||null}
+const TABLE={sin:['-cos(U)','∫sin u du = −cos u'],cos:['sin(U)','∫cos u du = sin u'],tan:['-log(abs(cos(U)))','∫tan u du = −ln|cos u|'],exp:['exp(U)','∫e^u du = e^u'],sqrt:['2/3*(U)^(3/2)','∫√u du = (2/3)u^(3/2)'],log:['(U)*log(U)-(U)','∫ln u du = u ln u − u (by parts)'],sinh:['cosh(U)','∫sinh u du = cosh u'],cosh:['sinh(U)','∫cosh u du = sinh u']};
+function outer(n){
+  if(n.isFunctionNode&&n.args.length===1&&TABLE[n.fn.name])return{u:P(n.args[0]),rule:TABLE[n.fn.name]};
+  if(n.isOperatorNode&&n.fn==='pow'){
+    const b=P(n.args[0]),e=P(n.args[1]);
+    if(!hasX(e)&&hasX(b)){const k=e.evaluate();return{u:b,rule:Math.abs(k+1)<1e-12?['log(abs(U))','∫1/u du = ln|u|']:[`(U)^(${k+1})/(${k+1})`,'power rule: ∫uⁿ du = uⁿ⁺¹/(n+1)']}}
+    if(!hasX(b)&&hasX(e)){const a=b.evaluate();if(a>0&&a!==1)return{u:e,rule:[`(${str(b)})^(U)/log(${str(b)})`,'∫aᵘ du = aᵘ/ln a']}}
+  }
+  return null;
+}
+const fill=(t,u)=>t.replace(/U/g,str(u).replace(/\bln\(/g,'log('));
+function factors(n,sign,out){
+  n=P(n);
+  if(n.isOperatorNode&&n.fn==='multiply')n.args.forEach(a=>factors(a,sign,out));
+  else if(n.isOperatorNode&&n.fn==='divide'){factors(n.args[0],sign,out);factors(n.args[1],-sign,out)}
+  else if(n.isOperatorNode&&n.fn==='unaryMinus'){out.c.push('(-1)');factors(n.args[0],sign,out)}
+  else if(!hasX(n))out.c.push(sign>0?`(${str(n)})`:`(1/(${str(n)}))`);
+  else if(sign>0)out.v.push(n);
+  else if(n.isOperatorNode&&n.fn==='pow'&&!hasX(n.args[1]))out.v.push(math.parse(`(${n.args[0]})^(-(${n.args[1]}))`));
+  else out.v.push(math.parse(`(${n})^(-1)`));
+  return out;
+}
+function integ(n,log,depth=0){
+  if(depth>8)throw 0;
+  n=P(n);
+  const say=(F,why)=>{let shown=F;try{shown=math.simplify(F)}catch(e){}log.push(`$\\int ${T(n)}\\,dx = ${T(shown)}$${why}`);return F};
+  if(!hasX(n))return say(`(${str(n)})*x`,'constant rule');
+  if(n.isSymbolNode)return say('x^2/2','power rule');
+  if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract')){
+    log.push(`Sum rule: integrate term by term.$\\int \\left(${T(n)}\\right)dx$`);
+    const[a,b]=n.args.map(t=>integ(t,log,depth+1));
+    return`(${a}) ${n.op} (${b})`;
+  }
+  const{c,v}=factors(n,1,{c:[],v:[]}),C=c.join('*');
+  if(c.length&&v.length&&math.evaluate(C)===1)return integ(math.parse(v.map(t=>`(${t})`).join('*')),log,depth+1);
+  if(c.length){
+    const rest=math.parse(v.map(t=>`(${t})`).join('*')||'1');
+    log.push(`Take the constant outside.$\\int ${T(n)}\\,dx = ${T(C)}\\int ${T(rest)}\\,dx$`);
+    return`${C}*(${integ(rest,log,depth+1)})`;
+  }
+  if(v.length===1){
+    const t=v[0],o=outer(t);
+    if(o){const k=slope(o.u);if(k!==null)return say(`(${fill(o.rule[0],o.u)})/(${k})`,o.rule[1]+(str(o.u)==='x'?'':`, with u = ${str(o.u)}, du = ${k} dx`))}
+    if(t.isOperatorNode&&t.fn==='pow'&&!hasX(t.args[1])){
+      const b=P(t.args[0]),e=t.args[1].evaluate();
+      if(e===-1&&ratio(b,math.parse('1+x^2'))===1)return say('atan(x)','standard inverse tangent form');
+      if(e===-1&&b.isFunctionNode&&b.fn.name==='sqrt'&&ratio(P(b.args[0]),math.parse('1-x^2'))===1)return say('asin(x)','standard inverse sine form');
+      if(e===2&&b.isFunctionNode&&['sin','cos'].includes(b.fn.name)){
+        const u=b.args[0],k=slope(u);
+        if(k!==null)return say(`x/2 ${b.fn.name==='sin'?'-':'+'} sin(2*(${str(u)}))/(${4*k})`,'half-angle identity');
+      }
+    }
+    throw 0;
+  }
+  if(v.length===2)for(const[a,b]of[v,[v[1],v[0]]]){
+    const o=outer(a)||{u:a,rule:['(U)^2/2','∫u du = u²/2']};
+    const d=math.derivative(o.u,'x'),k=hasX(o.u)?ratio(b,d):null;
+    if(k!==null&&k!==0)return say(`(${k})*(${fill(o.rule[0],o.u)})`,`substitution u = ${str(o.u)}, du = ${str(d)} dx; ${o.rule[1]}`);
+  }
+  if(v.length===2)for(const[p,q]of[v,[v[1],v[0]]]){
+    if(p.isFunctionNode&&p.fn.name==='exp'&&q.isFunctionNode&&['sin','cos'].includes(q.fn.name)){
+      const u=p.args[0],w=q.args[0],a=slope(u),b=slope(w);
+      if(a!==null&&b!==null){
+        const top=q.fn.name==='sin'?`(${a})*sin(${w}) - (${b})*cos(${w})`:`(${a})*cos(${w}) + (${b})*sin(${w})`;
+        return say(`exp(${u})*(${top})/${a*a+b*b}`,'by parts twice; the original integral reappears, so solve for it');
+      }
+    }
+  }
+  if(v.length===2)for(const[p,q]of[v,[v[1],v[0]]]){
+    const power=p.isSymbolNode||(p.isOperatorNode&&p.fn==='pow'&&p.args[0].isSymbolNode&&Number.isInteger(+p.args[1])&&+p.args[1]>0);
+    if(!power)continue;
+    if(q.isFunctionNode&&q.fn.name==='log'&&str(q.args[0])==='x'){
+      const m=p.isSymbolNode?1:+p.args[1];
+      return say(`x^${m+1}*log(x)/${m+1} - x^${m+1}/${(m+1)**2}`,`by parts: u = ln x, dv = ${str(p)} dx`);
+    }
+    const o=outer(q);
+    if(o&&slope(o.u)!==null&&(['sin','cos','exp'].includes(q.fn&&q.fn.name)||(q.fn==='pow'&&!hasX(q.args[0])))){
+      log.push(`Integration by parts. First find v.$\\int u\\,dv = uv - \\int v\\,du$$u = ${T(p)},\\quad dv = ${T(q)}\\,dx$`);
+      const V=integ(q,log,depth+1),du=math.derivative(p,'x');
+      log.push(`Now put u, v and du into the formula.$du = ${T(du)}\\,dx,\\quad v = ${T(math.simplify(V))}$`);
+      const rest=integ(math.simplify(`(${str(du)})*(${V})`),log,depth+1);
+      return`(${str(p)})*(${V}) - (${rest})`;
+    }
+  }
+  throw 0;
+}
+function simpson(f,a,b,n){
+  const w=(b-a)/n;let s=0;
+  for(let i=0;i<=n;i++){const y=at(f,a+i*w);if(typeof y!=='number'||!Number.isFinite(y))return NaN;s+=y*(i===0||i===n?1:i%2?4:2)}
+  return s*w/3;
+}
+function shade(){
+  const box=$('area'),text=$('areatext');box.hidden=true;text.textContent='';
+  try{
+    const f=math.parse($('ig').value.replace(/\bln\(/g,'log(')),a=math.evaluate($('lo').value),b=math.evaluate($('hi').value);
+    if(!Number.isFinite(a)||!Number.isFinite(b)||a===b)return;
+    const lo=Math.min(a,b),hi=Math.max(a,b),pad=(hi-lo)*.3;
+    const y=x=>{const v=at(f,x);return typeof v==='number'&&Number.isFinite(v)?v:null};
+    const xs=span(lo-pad,hi+pad,600),inside=span(lo,hi,1001),ys=inside.map(y);
+    const part=(g,color,name)=>({x:inside,y:ys.map(v=>v===null?null:g(v,0)),fill:'tozeroy',fillcolor:color,line:{width:0},name,hoverinfo:'skip'});
+    const ink=css('--ink'),ax={gridcolor:css('--grid'),zerolinecolor:ink,fixedrange:true};
+    box.hidden=false;
+    Plotly.newPlot(box,[part(Math.max,'rgba(27,143,196,.45)','above axis'),part(Math.min,'rgba(209,73,91,.45)','below axis'),{x:xs,y:xs.map(y),mode:'lines',line:{color:css('--line'),width:2.5},name:'f(x)',hovertemplate:'(%{x:.2f}, %{y:.2f})<extra></extra>'}],
+      {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:ink},showlegend:false,margin:{l:36,r:10,t:10,b:28},xaxis:ax,yaxis:ax,
+      shapes:[lo,hi].map(v=>({type:'line',x0:v,x1:v,y0:0,y1:y(v)??0,line:{color:ink,dash:'dot'}}))},{responsive:true,displayModeBar:false});
+    if(ys.every(v=>v!==null)&&!$('steps').textContent.includes('No definite value')){
+      const total=ys.slice(1).reduce((sum,v,i)=>sum+(Math.abs(v)+Math.abs(ys[i]))/2,0)*(hi-lo)/1000;
+      text.textContent='Shaded area ≈ '+total.toFixed(4)+' square units. Blue is above the x-axis and counts as positive; red is below and counts as negative in the integral.';
+    }
+  }catch(e){}
+}
+function solve(){
+  const out=[],num=v=>+v.toFixed(8);
+  try{
+    const f=math.parse($('ig').value.replace(/\bln\(/g,'log('));
+    if(f.filter((m,p,q)=>m.isSymbolNode&&!(q&&q.isFunctionNode&&p==='fn')&&!['x','pi','e'].includes(m.name)).length)throw Error('Use x as the only variable.');
+    let F=null;const log=[];
+    try{
+      const raw=integ(f,log);
+      let G=math.parse(raw);
+      try{G=math.simplify(raw)}catch(e){}
+      const good=T=>{let n=0;for(const x of pts){const h=1e-5,d=(at(T,x+h)-at(T,x-h))/(2*h),y=at(f,x);if(typeof d==='number'&&typeof y==='number'&&Number.isFinite(d+y)){if(Math.abs(d-y)>1e-4*(1+Math.abs(y)))return false;n++}}return n>1};
+      if(!good(G))G=math.parse(raw);
+      if(good(G)){F=G;out.push(...log)}
+    }catch(e){}
+    out.push(F?`Answer$F(x) = ${T(F)} + C$`:'This tool has no step-by-step rule for this integrand, so it shows no indefinite result.');
+    const lo=$('lo').value.trim(),hi=$('hi').value.trim();
+    if(lo||hi){
+      if(!lo||!hi)throw Error('Enter both limits, or leave both empty.');
+      const a=math.evaluate(lo),b=math.evaluate(hi),s1=simpson(f,a,b,2000),s2=simpson(f,a,b,4000);
+      const fa=F&&at(F,a),fb=F&&at(F,b),diff=F?fb-fa:NaN;
+      if(!(Math.abs(s1-s2)<1e-5*(1+Math.abs(s2)))||(Number.isFinite(diff)&&Math.abs(diff-s2)>1e-4*(1+Math.abs(s2))))
+        out.push('No definite value shown: f may be undefined or unbounded between these limits (an improper integral).');
+      else if(Number.isFinite(diff))out.push(`Apply the limits.$\\int_{${T(lo)}}^{${T(hi)}} ${T(f)}\\,dx = F\\left(${T(hi)}\\right) - F\\left(${T(lo)}\\right)$$= ${num(fb)} - \\left(${num(fa)}\\right)$$= ${num(diff)}$`);
+      else out.push(`Numerical method (Simpson’s rule, 4000 strips of width h = ${num((b-a)/4000)}): (h/3)[f(a) + 4f(x₁) + 2f(x₂) + … + f(b)]`,`Result ≈ ${num(s2)}`);
+    }
+  }catch(e){out.push('Could not integrate: '+(e.message||'check the input.'))}
+  $('steps').replaceChildren(...out.map(line));
+  shade();
+}
+const pre=()=>{const a=$('lo').value.trim(),b=$('hi').value.trim();let lim='';try{if(a&&b)lim=`_{${T(a)}}^{${T(b)}}`}catch(e){}
+  $('pre').textContent='';try{render($('pre'),`\\int${lim} ${T($('ig').value)}\\,dx`)}catch(e){}};
+for(const id of ['ig','lo','hi'])$(id).addEventListener('input',pre);pre();
+$('intb').onclick=()=>show('integ');$('solve').onclick=solve;
+for(const id of ['ig','lo','hi'])$(id).onfocus=()=>last=$(id);
+const RULE={sin:'cos u',cos:'−sin u',tan:'sec² u',exp:'eᵘ',sqrt:'1/(2√u)',log:'1/u',asin:'1/√(1−u²)',atan:'1/(1+u²)',abs:'u/|u|'};
+const D=n=>math.derivative(n,'x');
+const dd=n=>`\\frac{d}{dx}\\left(${T(n)}\\right)`;
+function steps(n,out,depth=0){
+  n=P(n);
+  if(!hasX(n)||n.isSymbolNode||depth>8)return;
+  const say=(why,extra='')=>out.push(`${why}$${dd(n)}${extra} = ${T(D(n))}$`);
+  if(n.isOperatorNode){
+    const[a,b]=n.args.map(P);
+    if(n.fn==='unaryMinus'){steps(a,out,depth+1);return say('Keep the minus sign.')}
+    if(n.fn==='add'||n.fn==='subtract'){steps(a,out,depth+1);steps(b,out,depth+1);return say('Sum rule: differentiate term by term.')}
+    if((n.fn==='multiply'||n.fn==='divide')&&!(hasX(a)&&hasX(b))&&(n.fn==='multiply'||!hasX(b))){steps(hasX(a)?a:b,out,depth+1);return say('Constant multiple rule.')}
+    if(n.fn==='multiply'||n.fn==='divide'){
+      steps(a,out,depth+1);steps(b,out,depth+1);
+      out.push(`${n.fn==='multiply'?"Product rule: (uv)' = u'v + uv'":"Quotient rule: (u/v)' = (u'v − uv')/v²"}$u = ${T(a)},\\quad u' = ${T(D(a))}$$v = ${T(b)},\\quad v' = ${T(D(b))}$`);
+      return say('Substitute into the formula.');
+    }
+    if(n.fn==='pow'){
+      const inner=hasX(a)?a:b;steps(inner,out,depth+1);
+      return say(hasX(a)&&hasX(b)?'Logarithmic differentiation.':hasX(a)?'Power rule with chain rule: (uⁿ)’ = n uⁿ⁻¹ u’':'Exponential rule: (aᵘ)’ = aᵘ ln a · u’');
+    }
+  }
+  if(n.isFunctionNode){
+    const u=P(n.args[0]);steps(u,out,depth+1);
+    return say(`${RULE[n.fn.name]?`Derivative of the outer function is ${RULE[n.fn.name]}`:'Standard derivative'}${u.isSymbolNode?'.':', then multiply by u’ (chain rule).'}`);
+  }
+  say('Differentiate.');
+}
+function dsolve(){
+  const out=[];
+  try{
+    const f=math.parse($('dg').value.replace(/\bln\(/g,'log('));
+    if(f.filter((m,p,q)=>m.isSymbolNode&&!(q&&q.isFunctionNode&&p==='fn')&&!['x','pi','e'].includes(m.name)).length)throw Error('Use x as the only variable.');
+    const d=D(f);steps(f,out);
+    out.push(`Answer$f'(x) = ${T(d)}$`);
+    const x=$('dx').value.trim();
+    if(x){const v=at(d,math.evaluate(x));out.push(typeof v==='number'&&Number.isFinite(v)?`Put x into the derivative.$f'\\left(${T(x)}\\right) = ${+v.toFixed(8)}$`:'The derivative is not defined at this point.')}
+  }catch(e){out.push('Could not differentiate: '+e.message)}
+  $('dsteps').replaceChildren(...out.map(line));
+}
+$('derb').onclick=()=>show('deriv');$('dsolve').onclick=dsolve;
+for(const id of ['dg','dx'])$(id).onfocus=()=>last=$(id);
+$('dg').addEventListener('input',()=>preview($('dpre'),$('dg').value,'f(x)='));preview($('dpre'),$('dg').value,'f(x)=');
+const has=(n,v)=>n.filter(m=>m.isSymbolNode&&m.name===v).length>0;
+const swap=(n,a,b)=>n.transform(m=>m.isSymbolNode&&m.name===a?new math.SymbolNode(b):m);
+function split(n,inv,g,h){
+  n=P(n);
+  if(n.isOperatorNode&&(n.fn==='multiply'||n.fn==='divide'))return split(n.args[0],inv,g,h)&&split(n.args[1],n.fn==='divide'?!inv:inv,g,h);
+  if(has(n,'x')&&has(n,'y'))return false;
+  (has(n,'y')?h:g).push(inv?`(1/(${n}))`:`(${n})`);return true;
+}
+const anti=e=>String(math.simplify(integ(math.parse(e),[])));
+function exact(f,out){
+  const g=[],h=[];
+  if(split(f,false,g,h)){
+    const G=g.join('*')||'1',H=h.join('*')||'1';
+    out.push(`Variables separable: keep y on the left and x on the right.$\\int \\frac{dy}{${T(H)}} = \\int ${T(G)}\\,dx$`);
+    const right=anti(G),left=h.length?String(swap(math.parse(anti(String(swap(math.parse(`1/(${H})`),'y','x')))),'x','y')):'y';
+    out.push(`Integrate both sides.$${T(left)} = ${T(right)} + C$`);
+    if(h.length)out.push('Also check constant solutions where the y factor is zero.');
+    return;
+  }
+  const Pn=math.simplify(math.derivative(f,'y'));
+  if(has(Pn,'y'))throw 0;
+  const p=String(math.simplify(`-(${Pn})`)),q=String(math.simplify(f.transform(m=>m.isSymbolNode&&m.name==='y'?new math.ConstantNode(0):m)));
+  const k=ratio(math.parse(p),math.parse('1/x'));
+  const mu=k!==null?`x^(${k})`:`exp(${anti(p)})`;
+  out.push(`Linear equation in the standard form.$\\frac{dy}{dx} + Py = Q$$P = ${T(p)},\\quad Q = ${T(q)}$`);
+  out.push(`Integrating factor.$\\mu = e^{\\int P\\,dx} = ${T(mu)}$`);
+  const R=anti(String(math.simplify(`(${mu})*(${q})`)));
+  out.push(`Multiply by μ and integrate.$y\\,\\mu = \\int \\mu Q\\,dx + C$`);
+  out.push(`Answer$y = \\frac{${T(R)} + C}{${T(mu)}}$`);
+}
+function first(){
+  const out=[];
+  try{
+    const f=math.parse($('de').value.replace(/\bln\(/g,'log('));
+    try{const tmp=[];exact(f,tmp);out.push(...tmp)}catch(e){out.push('No step-by-step method here for this equation. Add an initial condition for a numerical answer.')}
+    const v=['x0','y0','x1'].map(i=>$(i).value.trim());
+    if(v.every(Boolean)){
+      const[a,b,c]=v.map(t=>math.evaluate(t));
+      const rk=n=>{const w=(c-a)/n;let x=a,y=b;const F=(x,y)=>{const r=f.evaluate({x,y});return typeof r==='number'?r:NaN};
+        for(let i=0;i<n;i++){const k1=F(x,y),k2=F(x+w/2,y+w*k1/2),k3=F(x+w/2,y+w*k2/2),k4=F(x+w,y+w*k3);y+=w*(k1+2*k2+2*k3+k4)/6;x+=w}return y};
+      const y1=rk(1000),y2=rk(2000);
+      out.push(Number.isFinite(y2)&&Math.abs(y1-y2)<1e-5*(1+Math.abs(y2))?`Numerical value by the Runge–Kutta (RK4) method.$y\\left(${T(v[2])}\\right) \\approx ${+y2.toFixed(6)}$`:'No reliable numerical value: the solution may blow up before this x.');
+    }else if(v.some(Boolean))out.push('For a numerical value, fill in all three boxes.');
+  }catch(e){out.push('Could not solve: '+(e.message||'check the input.'))}
+  $('desteps').replaceChildren(...out.map(line));
+}
+function second(){
+  const out=[];
+  try{
+    const[a,b,c]=['ca','cb','cc'].map(i=>math.evaluate($(i).value));
+    if(!a||![a,b,c].every(Number.isFinite))throw Error('Enter numbers, with a not zero.');
+    const n=v=>+v.toFixed(5),D=b*b-4*a*c,r=-b/(2*a),w=Math.sqrt(Math.abs(D))/Math.abs(2*a);
+    const E=k=>k===0?'':`e^{${k===1?'':k===-1?'-':k}x}`;
+    const term=(k,m,first)=>k===0?'':`${k<0?'-':first?'':'+'}${m&&Math.abs(k)===1?'':Math.abs(k)}${m}`;
+    out.push(`Auxiliary equation.$${term(a,'m^2',true)}${term(b,'m')}${term(c,'')} = 0$`,`Discriminant.$D = b^2 - 4ac = ${n(D)}$`);
+    if(Math.abs(D)<1e-12)out.push(`Equal real roots.$m = ${n(r)}$`,`Answer$y = (C_1 + C_2x)${E(n(r))}$`);
+    else if(D>0)out.push(`Two different real roots.$m_1 = ${n(r+w)},\\quad m_2 = ${n(r-w)}$`,`Answer$y = C_1${E(n(r+w))} + C_2${E(n(r-w))}$`);
+    else out.push(`Complex roots.$m = ${n(r)} \\pm ${n(w)}i$`,`Answer$y = ${E(n(r))}\\left(C_1\\cos ${n(w)}x + C_2\\sin ${n(w)}x\\right)$`);
+  }catch(e){out.push('Could not solve: '+e.message)}
+  $('desteps').replaceChildren(...out.map(line));
+}
+$('debtn').onclick=()=>show('deq');$('infob').onclick=()=>show('info');$('s1').onclick=first;$('s2').onclick=second;
+for(const id of ['de','x0','y0','x1','ca','cb','cc'])$(id).addEventListener('focus',()=>last=$(id));
+const deprev=()=>preview($('depre'),$('de').value,'\\frac{dy}{dx}=');$('de').addEventListener('input',deprev);deprev();
+let down;
+$('plot').addEventListener('pointerdown',e=>down=[e.clientX,e.clientY],true);
+addEventListener('pointerup',e=>{
+  const start=down;down=null;
+  if(!start||mode!=='xy'||Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)return;
+  const L=$('plot')._fullLayout,box=$('plot').getBoundingClientRect(),ax=L.xaxis,ay=L.yaxis;
+  const px=e.clientX-box.left-ax._offset,py=e.clientY-box.top-ay._offset;
+  if(px<0||py<0||px>ax._length||py>ay._length)return;
+  let x=ax.p2d(px),y=ay.p2d(py),best=30;
+  if(Math.abs(ax.d2p(Math.round(x))-px)<10)x=Math.round(x);
+  for(const{f}of parse().list){
+    try{const v=f.evaluate({...vals,x});if(typeof v==='number'&&Math.abs(ay.d2p(v)-py)<best){best=Math.abs(ay.d2p(v)-py);y=v}}catch(err){}
+  }
+  const left=ax._offset+ax.d2p(x),top=ay._offset+ay.d2p(y),tag=$('coord'),dot=$('dotm');
+  tag.textContent=`(${+x.toFixed(2)}, ${+y.toFixed(2)})`;tag.hidden=dot.hidden=false;
+  dot.style.left=left+'px';dot.style.top=top+'px';
+  tag.style.left=Math.min(Math.max(left,60),box.width-60)+'px';tag.style.top=Math.max(top,36)+'px';
+},true);
+setMode('xy');
+</script>
+</body>
+</html>
